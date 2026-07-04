@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Address Auto-Fill & PIN Code Validator</title>
+  
+  <!-- Premium Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome for Premium Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Frontend Javascript -->
+  <script src="app.js"></script>
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <div class="header-nav">
+        <a href="admin.html" class="nav-btn"><i class="fa-solid fa-user-gear"></i> Admin Portal</a>
+      </div>
+      <div class="logo-area">
+        <div class="logo-icon"><i class="fa-solid fa-map-location-dot"></i></div>
+        <h1>India Post <span>PIN Code Validator</span></h1>
+      </div>
+      <p class="subtitle">Experience high-speed local lookups with automatic external API fallbacks and database auto-caching.</p>
+    </header>
+
+    <main class="app-content">
+      <!-- PIN Validator Panel -->
+      <section class="card form-panel">
+        <div class="card-header">
+          <i class="fa-solid fa-circle-check icon-accent"></i>
+          <div>
+            <h2>PIN Code Validator</h2>
+            <p>Enter an Indian PIN code to verify its status and locations.</p>
+          </div>
+        </div>
+
+        <form id="validatorForm" onsubmit="event.preventDefault();">
+          <div class="form-group pincode-group">
+            <label for="pincode">PIN Code</label>
+            <div class="input-wrapper pincode-input-wrapper">
+              <i class="fa-solid fa-hashtag input-icon"></i>
+              <input type="text" id="pincode" placeholder="e.g. 110001" maxlength="6" inputmode="numeric" required autocomplete="off">
+              <span class="digit-counter" id="digitCounter">0/6</span>
+              <div class="status-indicator" id="statusIndicator">
+                <i class="fa-solid fa-spinner fa-spin spinner"></i>
+                <i class="fa-solid fa-circle-check success-icon"></i>
+                <i class="fa-solid fa-circle-xmark error-icon"></i>
+              </div>
+            </div>
+            <div class="error-text" id="pincodeError">Invalid format. Minimum 6 digits, non-zero start.</div>
+          </div>
+
+          <!-- Dynamic Result Display Container -->
+          <div class="result-container" id="resultContainer">
+            <div class="result-status-badge" id="resultStatusBadge">
+              <i class="fa-solid" id="resultStatusIcon"></i>
+              <span id="resultStatusText">RIGHT PIN CODE</span>
+            </div>
+
+            <div class="result-details-grid">
+              <div class="result-row">
+                <span class="result-label">State</span>
+                <span class="result-value" id="resState">-</span>
+              </div>
+              <div class="result-row">
+                <span class="result-label">District</span>
+                <span class="result-value" id="resDistrict">-</span>
+              </div>
+              <div class="result-row">
+                <span class="result-label">City / Taluk</span>
+                <span class="result-value" id="resCity">-</span>
+              </div>
+              <div class="result-row">
+                <span class="result-label">Country</span>
+                <span class="result-value" id="resCountry">-</span>
+              </div>
+            </div>
+
+            <!-- Area Selection Dropdown -->
+            <div class="form-group area-dropdown-group" id="areaDropdownGroup" style="margin-top: 1rem;">
+              <label for="postOffice" id="poLabel">Post Offices / Areas</label>
+              <div class="input-wrapper" id="poWrapper">
+                <i class="fa-solid fa-tree-city input-icon"></i>
+                <select id="postOffice">
+                  <option value="" disabled selected>Areas in this PIN code</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- Logging and Cache Stats Panel -->
+      <section class="card logs-panel">
+        <div class="card-header">
+          <i class="fa-solid fa-terminal icon-accent"></i>
+          <div>
+            <h2>System Activity Logger</h2>
+            <p>Real-time backend execution logs and database metrics.</p>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label"><i class="fa-solid fa-database text-blue"></i> DB Connection</span>
+            <span class="stat-value text-green" id="dbStatus">Active</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label"><i class="fa-solid fa-gauge-high text-purple"></i> Last Latency</span>
+            <span class="stat-value" id="lastLatency">0 ms</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label"><i class="fa-solid fa-network-wired text-orange"></i> Cache Stats</span>
+            <span class="stat-value" id="sourceBadge">-</span>
+          </div>
+        </div>
+
+        <div class="logs-console">
+          <div class="console-header">
+            <span>TERMINAL OUTPUT</span>
+            <button class="clear-btn" id="clearLogsBtn" title="Clear Logs"><i class="fa-solid fa-trash-can"></i></button>
+          </div>
+          <div class="console-body" id="consoleBody">
+            <div class="log-entry system">
+              <span class="log-time">[11:56:28]</span>
+              <span class="log-msg"><i class="fa-solid fa-info-circle text-blue"></i> System initialized. Enter a 6-digit Indian PIN code to view backend caching logic in real-time.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="workflow-steps" id="workflowSteps">
+          <h3 class="steps-heading">Step-by-Step Validation Workflow</h3>
+          <div class="steps-container">
+            <!-- Step 1 -->
+            <div class="step-card" id="step-format">
+              <div class="step-icon"><i class="fa-solid fa-spell-check"></i></div>
+              <div class="step-details">
+                <div class="step-meta">
+                  <span class="step-number">STEP 1</span>
+                  <span class="step-status status-pending">PENDING</span>
+                </div>
+                <h4>Format Validation</h4>
+                <p class="step-desc">Backend checks if PIN matches exactly 6 numeric digits and does not start with 0.</p>
+              </div>
+            </div>
+
+            <!-- Step 2 -->
+            <div class="step-card" id="step-local">
+              <div class="step-icon"><i class="fa-solid fa-database"></i></div>
+              <div class="step-details">
+                <div class="step-meta">
+                  <span class="step-number">STEP 2</span>
+                  <span class="step-status status-pending">PENDING</span>
+                </div>
+                <h4>Local DB Lookup</h4>
+                <p class="step-desc">Backend queries the indexed local SQLite database for direct hits (O(log N) speed).</p>
+              </div>
+            </div>
+
+            <!-- Step 3 -->
+            <div class="step-card" id="step-fallback">
+              <div class="step-icon"><i class="fa-solid fa-cloud-arrow-down"></i></div>
+              <div class="step-details">
+                <div class="step-meta">
+                  <span class="step-number">STEP 3</span>
+                  <span class="step-status status-pending">PENDING</span>
+                </div>
+                <h4>India Post Fallback</h4>
+                <p class="step-desc">Executed only on Cache Miss. Fetches fresh postal records from India Post API.</p>
+              </div>
+            </div>
+
+            <!-- Step 4 -->
+            <div class="step-card" id="step-cache">
+              <div class="step-icon"><i class="fa-solid fa-floppy-disk"></i></div>
+              <div class="step-details">
+                <div class="step-meta">
+                  <span class="step-number">STEP 4</span>
+                  <span class="step-status status-pending">PENDING</span>
+                </div>
+                <h4>Auto-Cache Write</h4>
+                <p class="step-desc">Automatically saves India Post API records locally so future requests hit local DB instantly.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>&copy; 2026 PIN Code Validation System. Built with high-performance indexing and caching workflows.</p>
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,128 @@
+# DEVELOPER ONBOARDING GUIDE: PROJECT ARCHITECTURE & EXECUTION FLOWS
+
+Welcome to the PIN Code Validation & Caching system! This file details how the application works, its files, database relationships, and request pipelines in a simple, easy-to-follow flow.
+
+================================================================================
+1. ARCHITECTURAL OVERVIEW
+================================================================================
+The project is built on a clean full-stack architecture served entirely by a single Express node process:
+
+                  [ CLIENT SIDE (Browser) ]
+                   /                     \
+                  /                       \
+        User Page (index.html)        Admin Portal (admin.html)
+        - 6-digit debounced input      - Drag & Drop excel uploader
+        - Displays status & fields     - Diagnostics dashboard
+                  \                       /
+                   \                     /
+                    V                   V
+             [ EXPRESS BACKEND API (server.js) ]
+               /            |             \
+              /             |              \
+             /              v               \
+    (Regex Check)    (SQLite database.js)   (India Post API fallback)
+                            |
+                     [ pincodes.db ]
+                     - Tables: pincodes, post_offices
+                     - Indexed for O(log N) speed
+
+================================================================================
+2. DATABASE STRUCTURE (SQLite Schema)
+================================================================================
+The local database is stored in "pincodes.db". It is structured as a normalized 1-to-Many relational database:
+
+  +------------------+                   +----------------------+
+  |    pincodes      |                   |     post_offices     |
+  +------------------+                   +----------------------+
+  | pincode (PK) <---+------------------ | id (PK, AutoIncrement)|
+  | state            |                   | pincode (FK)         |
+  | district         |                   | name                 |
+  | city             |                   | delivery_status      |
+  | source           |                   +----------------------+
+  | created_at       |                   * Indexed: (pincode)
+  +------------------+
+  * Indexed: (pincode)
+
+- Indexing on the "pincode" columns guarantees sub-millisecond local reads, regardless of whether there are 10 or 150,000 records.
+- Foreign keys ensure that deleting a pincode cascade-deletes all its post offices.
+
+================================================================================
+3. REQUEST PIPELINE: USER PINCODE LOOKUP
+================================================================================
+When a user types a PIN code into the main webpage, the following steps execute:
+
+[START: USER INPUTS CHARACTERS]
+  |
+  v
+Is input length == 6? 
+  |-- (NO) --> Wait, clear old results card, reset timeline steps.
+  |-- (YES) --> Trigger a 450 ms Debounce timer (prevents spamming).
+  |
+  v
+[DEBOUNCE TIMER EXPIRES] -> Send GET request to: /api/validate/:pincode
+  |
+  v
+[STAGE 1: BACKEND REGEX CHECK]
+Is PIN exactly 6 digits AND starting with a non-zero digit? (e.g. /^[1-9]\d{5}$/)
+  |-- (NO)  --> Return 400 Bad Request. [END: WRONG PIN Badge displayed]
+  |-- (YES) --> Format verified. Continue.
+  |
+  v
+[STAGE 2: LOCAL DB SEARCH]
+Search "pincodes" table in SQLite (uses Primary Key Index).
+Does the PIN exist locally?
+  |
+  +-- (YES: Local Hit) --> Read linked post offices from DB.
+  |                        Return 200 OK (source: 'seed' or 'api_cached').
+  |                        [END: RIGHT PIN Badge, autofill fields, ~1 ms response]
+  |
+  +-- (NO: Cache Miss) --> Trigger fallbacks. Continue.
+  |
+  v
+[STAGE 3: INDIA POST API FALLBACK]
+Send HTTP request to: https://api.postalpincode.in/pincode/{pincode}
+Did India Post confirm the PIN is valid and return post offices?
+  |-- (NO)  --> Return 404 Not Found. [END: WRONG PIN Badge displayed]
+  |-- (YES) --> Extract State, District, City, and Offices array. Continue.
+  |
+  v
+[STAGE 4: AUTO-CACHE DB WRITE]
+Start a transaction block.
+Write details to "pincodes" table.
+Write all offices to "post_offices" table.
+Commit transaction (cached under source: 'api_cached').
+  |
+  v
+[STAGE 5: FINAL RESPONSE]
+Return 200 OK with details and cache metrics.
+[END: RIGHT PIN Badge, autofill fields, log cache performance, ~1200 ms response]
+
+================================================================================
+4. DATA IMPORT PIPELINE: ADMIN EXCEL UPLOAD
+================================================================================
+When an administrator uploads a dataset sheet in the admin dashboard:
+
+1. ADMIN selects a ".xlsx" file (limit up to 100MB) and clicks Import.
+2. Form is posted as Multipart/form-data to: POST /api/admin/upload-excel
+3. MULTER intercepts the request, storing the workbook in a temporary RAM buffer.
+4. SHEETJS (xlsx) reads the buffer, parses the workbook, and converts the first sheet to JSON.
+5. BACKEND scans the columns, identifying headers for PIN, State, District, and Office using case-insensitive mapping rules.
+6. BACKEND groups rows by PIN code (merging multiple post office rows into their main PIN object).
+7. BACKEND executes a BULIT DB TRANSACTION:
+   - Starts transaction (db.run('BEGIN TRANSACTION')).
+   - Inserts/Replaces all pincodes.
+   - Clears and inserts all linked post offices.
+   - Commits transaction (db.run('COMMIT')).
+8. Response sent back with parsing speed, writing speed, and counts. Admin dashboard reloads stats immediately.
+
+================================================================================
+5. CORE FILE DIRECTORY
+================================================================================
+- [server.js](file:///c:/Users/LOQ/Desktop/api%20validation/server.js) - Node API Server. Handles endpoints, formats validation, India Post fallback, in-memory multer parser, and global JSON error catcher.
+- [database.js](file:///c:/Users/LOQ/Desktop/api%20validation/database.js) - SQLite Database Helper. Handles opening SQLite, schemas, index seeding, lookups, and transaction bulk imports.
+- [public/index.html](file:///c:/Users/LOQ/Desktop/api%20validation/public/index.html) - Main User Validator page UI.
+- [public/app.js](file:///c:/Users/LOQ/Desktop/api%20validation/public/app.js) - User page script. Sanitizes text, handles debouncing, fetches API, and toggles Right/Wrong result displays.
+- [public/admin.html](file:///c:/Users/LOQ/Desktop/api%20validation/public/admin.html) - Admin portal upload page UI.
+- [public/admin.js](file:///c:/Users/LOQ/Desktop/api%20validation/public/admin.js) - Admin dashboard script. Listens to drag-and-drop, posts files, and updates DB stats badges.
+- [public/style.css](file:///c:/Users/LOQ/Desktop/api%20validation/public/style.css) - Shared stylesheet. Glassmorphic card theme, glowing indicators, shimmer skeletons, and logs console styling.
+- [package.json](file:///c:/Users/LOQ/Desktop/api%20validation/package.json) - Node package configurations and boot scripts.

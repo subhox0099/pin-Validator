@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin - PIN Code Dataset Manager</title>
+  
+  <!-- Premium Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome for Premium Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Custom CSS (Reusing design tokens) -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <div class="header-nav">
+        <a href="index.html" class="nav-btn"><i class="fa-solid fa-arrow-left-long"></i> User View (Checkout)</a>
+      </div>
+      <div class="logo-area">
+        <div class="logo-icon"><i class="fa-solid fa-database"></i></div>
+        <h1>Admin <span>PIN Code Dataset Portal</span></h1>
+      </div>
+      <p class="subtitle">Bulk seed the local SQLite database by uploading standard Excel spreadsheets. No server restarts required.</p>
+    </header>
+
+    <main class="app-content">
+      <!-- Excel Uploader Card -->
+      <section class="card form-panel">
+        <div class="card-header">
+          <i class="fa-solid fa-file-excel icon-accent"></i>
+          <div>
+            <h2>Excel Dataset Uploader</h2>
+            <p>Upload a .xlsx file containing Indian postal records.</p>
+          </div>
+        </div>
+
+        <form id="uploadForm" enctype="multipart/form-data" onsubmit="event.preventDefault();">
+          <div class="drag-drop-zone" id="dropZone">
+            <div class="upload-icon"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+            <h3>Drag & Drop Excel File Here</h3>
+            <p>Or click to browse your files (supports .xlsx)</p>
+            <input type="file" id="fileInput" class="file-input" accept=".xlsx">
+          </div>
+
+          <div id="selectedFileContainer">
+            <!-- Populated dynamically via JS when file is selected -->
+          </div>
+
+          <div class="form-group" style="margin-top: 1rem;">
+            <label>EXCEL SHEET CRITERIA</label>
+            <p style="font-size: 0.8rem; color: var(--text-secondary); line-height: 1.4;">
+              Your Excel file must contain headers representing:
+              <strong class="text-blue">Pincode</strong>, 
+              <strong class="text-blue">State</strong>, 
+              <strong class="text-blue">District</strong>, and 
+              <strong class="text-blue">Office Name</strong>. 
+              Column ordering does not matter; mapping is handled dynamically.
+            </p>
+          </div>
+
+          <button type="submit" class="submit-btn" id="uploadBtn" disabled>
+            <span>Import Dataset Records</span>
+            <i class="fa-solid fa-database"></i>
+          </button>
+        </form>
+      </section>
+
+      <!-- Logging and Database Statistics -->
+      <section class="card logs-panel">
+        <div class="card-header">
+          <i class="fa-solid fa-terminal icon-accent"></i>
+          <div>
+            <h2>Database Status & Stats</h2>
+            <p>Overview of local cached pincode counts and metrics.</p>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label"><i class="fa-solid fa-hashtag text-blue"></i> Total PINs</span>
+            <span class="stat-value text-green" id="statPincodes">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label"><i class="fa-solid fa-tree-city text-purple"></i> Total Areas</span>
+            <span class="stat-value" id="statAreas">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label"><i class="fa-solid fa-network-wired text-orange"></i> Excel Imports</span>
+            <span class="stat-value" id="statExcelImports">0</span>
+          </div>
+        </div>
+
+        <div class="logs-console">
+          <div class="console-header">
+            <span>IMPORT LOG STREAM</span>
+            <button class="clear-btn" id="clearAdminLogsBtn" title="Clear Logs"><i class="fa-solid fa-trash-can"></i></button>
+          </div>
+          <div class="console-body" id="adminConsoleBody">
+            <div class="log-entry system">
+              <span class="log-time">[12:04:20]</span>
+              <span class="log-msg"><i class="fa-solid fa-circle-info text-blue"></i> Ready. Select an Excel sheet containing Indian pincode structures.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="workflow-steps" id="importSteps">
+          <h3 class="steps-heading">Import Execution Stages</h3>
+          <div class="steps-container">
+            <!-- Step 1 -->
+            <div class="step-card" id="step-upload">
+              <div class="step-icon"><i class="fa-solid fa-upload"></i></div>
+              <div class="step-details">
+                <div class="step-meta">
+                  <span class="step-number">STAGE 1</span>
+                  <span class="step-status status-pending">PENDING</span>
+                </div>
+                <h4>File Upload</h4>
+                <p class="step-desc">Uploads file to backend as memory buffer.</p>
+              </div>
+            </div>
+
+            <!-- Step 2 -->
+            <div class="step-card" id="step-parse">
+              <div class="step-icon"><i class="fa-solid fa-gears"></i></div>
+              <div class="step-details">
+                <div class="step-meta">
+                  <span class="step-number">STAGE 2</span>
+                  <span class="step-status status-pending">PENDING</span>
+                </div>
+                <h4>Spreadsheet Parsing</h4>
+                <p class="step-desc">Backend reads workbook and converts first sheet into JSON objects in-memory.</p>
+              </div>
+            </div>
+
+            <!-- Step 3 -->
+            <div class="step-card" id="step-map">
+              <div class="step-icon"><i class="fa-solid fa-tags"></i></div>
+              <div class="step-details">
+                <div class="step-meta">
+                  <span class="step-number">STAGE 3</span>
+                  <span class="step-status status-pending">PENDING</span>
+                </div>
+                <h4>Column Header Mapping</h4>
+                <p class="step-desc">Validates structure and maps columns dynamically (Pincode, State, District, Office).</p>
+              </div>
+            </div>
+
+            <!-- Step 4 -->
+            <div class="step-card" id="step-db">
+              <div class="step-icon"><i class="fa-solid fa-bolt"></i></div>
+              <div class="step-details">
+                <div class="step-meta">
+                  <span class="step-number">STAGE 4</span>
+                  <span class="step-status status-pending">PENDING</span>
+                </div>
+                <h4>Bulk Database Write</h4>
+                <p class="step-desc">Executes database bulk insertions inside a single transaction for O(N) write efficiency.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>&copy; 2026 PIN Code Validation System. Admin Dataset Management Portal.</p>
+    </footer>
+  </div>
+
+  <!-- Admin JS Link -->
+  <script src="admin.js"></script>
+</body>
+</html>
